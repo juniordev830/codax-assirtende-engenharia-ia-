@@ -1,5 +1,7 @@
 # J.A.R.V.I.S. Dev
 
+**Navegação** · [Estado atual](#estado-atual) · [Requisitos](#requisitos) · [Configuração](#configuração) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+
 Assistente de programação em português do Brasil, com interface React e API local FastAPI. Funciona em modo local sem chave ou, opcionalmente, com integração à OpenAI Responses API.
 
 ## Estado atual
@@ -206,3 +208,9 @@ O [guia de validação](docs/GUIA_DE_VALIDACAO.md) descreve o estado do código,
 ### Sessões do navegador
 
 A sessão fica ativa por até uma hora. **Encerrar sessão** invalida aquele acesso no servidor. A configuração `CODAX_SESSIONS_DB` permite indicar um arquivo SQLite em diretório privado e persistente. O caminho padrão é `~/.codax/sessions.sqlite3`. Sessões emitidas pelo formato antigo precisam de novo login após a atualização.
+
+## Código e roteiro de estudo
+
+Como testar o contrato do assistente local mantendo a integração externa substituível? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
+
+Mantido por [João Junior](https://github.com/juniordev830).
