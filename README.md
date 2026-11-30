@@ -207,6 +207,8 @@ O [guia de validação](docs/GUIA_DE_VALIDACAO.md) descreve o estado do código,
 
 ### Sessões do navegador
 
+Em produção, a emissão de sessões exige HTTPS. Configure o proxy reverso para terminar TLS e transmitir o esquema original somente por proxies confiáveis; o backend precisa reconhecer a conexão como HTTPS. Para testes locais via HTTP, use `CODAX_ENV=development` e acesso direto pelo loopback. Não exponha o ambiente de desenvolvimento à rede. O cliente deve usar HTTPS desde o início, pois rejeitar a requisição no servidor não protege credenciais já enviadas por HTTP.
+
 A sessão fica ativa por até uma hora. **Encerrar sessão** invalida aquele acesso no servidor. A configuração `CODAX_SESSIONS_DB` permite indicar um arquivo SQLite em diretório privado e persistente. O caminho padrão é `~/.codax/sessions.sqlite3`. Sessões emitidas pelo formato antigo precisam de novo login após a atualização.
 
 ## Código e roteiro de estudo

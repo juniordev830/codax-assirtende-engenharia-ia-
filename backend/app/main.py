@@ -161,6 +161,13 @@ class SessionRequest(BaseModel):
 
 @app.post("/api/session")
 def session(payload: SessionRequest, request: Request, response: Response):
+    host = request.client.host if request.client else ""
+    local_development = (
+        os.getenv("CODAX_ENV", "production").strip().lower() == "development"
+        and host in {"127.0.0.1", "::1", "testclient"}
+    )
+    if request.url.scheme != "https" and not local_development:
+        raise HTTPException(status_code=403, detail="HTTPS obrigatório para iniciar sessão fora do desenvolvimento local.")
     token = os.getenv("CODAX_ACCESS_TOKEN", "")
     allowed = os.getenv("CORS_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173").split(",")
     if request.headers.get("origin") not in allowed:
