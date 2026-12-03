@@ -63,9 +63,11 @@ Teste `http://127.0.0.1:8765/api/health`. O campo `ai_configured` indica se a va
 Em outro terminal, na pasta `frontend`:
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
+
+O `npm ci` usa as versões de `frontend/package-lock.json`, assim como a CI. Ao atualizar dependências, rode `npm install` na pasta `frontend` e versione o lockfile junto com a mudança.
 
 Abra o endereço local informado pelo Vite, normalmente `http://127.0.0.1:5173`.
 
