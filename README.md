@@ -1,5 +1,7 @@
 # J.A.R.V.I.S. Dev
 
+**Navegação** · [Estado atual](#estado-atual) · [Requisitos](#requisitos) · [Configuração](#configuração) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+
 Assistente de programação em português do Brasil, com interface React e API local FastAPI. Funciona em modo local sem chave ou, opcionalmente, com integração à OpenAI Responses API.
 
 ## Estado atual
@@ -61,9 +63,11 @@ Teste `http://127.0.0.1:8765/api/health`. O campo `ai_configured` indica se a va
 Em outro terminal, na pasta `frontend`:
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
+
+O `npm ci` usa as versões de `frontend/package-lock.json`, assim como a CI. Ao atualizar dependências, rode `npm install` na pasta `frontend` e versione o lockfile junto com a mudança.
 
 Abra o endereço local informado pelo Vite, normalmente `http://127.0.0.1:5173`.
 
@@ -202,3 +206,15 @@ Configure `VITE_API_URL` no frontend com a URL HTTPS do backend e `CORS_ORIGINS`
 ## Verificação antes de contribuir
 
 O [guia de validação](docs/GUIA_DE_VALIDACAO.md) descreve o estado do código, as verificações reproduzíveis e os riscos a observar ao revisar novas alterações.
+
+### Sessões do navegador
+
+Em produção, a emissão de sessões exige HTTPS. Configure o proxy reverso para terminar TLS e transmitir o esquema original somente por proxies confiáveis; o backend precisa reconhecer a conexão como HTTPS. Para testes locais via HTTP, use `CODAX_ENV=development` e acesso direto pelo loopback. Não exponha o ambiente de desenvolvimento à rede. O cliente deve usar HTTPS desde o início, pois rejeitar a requisição no servidor não protege credenciais já enviadas por HTTP.
+
+A sessão fica ativa por até uma hora. **Encerrar sessão** invalida aquele acesso no servidor. A configuração `CODAX_SESSIONS_DB` permite indicar um arquivo SQLite em diretório privado e persistente. O caminho padrão é `~/.codax/sessions.sqlite3`. Sessões emitidas pelo formato antigo precisam de novo login após a atualização.
+
+## Código e roteiro de estudo
+
+Como testar o contrato do assistente local mantendo a integração externa substituível? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
+
+Mantido por [João Junior](https://github.com/juniordev830).
