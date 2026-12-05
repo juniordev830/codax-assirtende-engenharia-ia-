@@ -268,3 +268,10 @@ A sessão fica ativa por até uma hora. **Encerrar sessão** invalida aquele ace
 Como testar o contrato do assistente local mantendo a integração externa substituível? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+### Revisão assistida do guia
+
+Em um checkout com Claude Code habilitado, `/revisar-guia` prepara um
+parecer de leitura sobre os contratos da consulta HTTP e do MCP. O fluxo
+é opcional e não roda testes nem altera arquivos. Veja o
+[escopo e a alternativa manual](docs/specs/003-revisao-guia-claude.md).
