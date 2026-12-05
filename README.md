@@ -21,6 +21,29 @@ Assistente de programação em português do Brasil, com interface React e API l
 
 > O assistente ainda não executa comandos no computador, não lê arquivos locais nem altera projetos automaticamente. A interface não deve ser interpretada como prova de que essas funções existem.
 
+## Guia público via MCP (piloto local)
+
+O servidor opcional publica dois recursos Markdown por entrada e saída
+padrão (stdio), sem porta de rede, chamada a IA ou acesso a arquivos do
+usuário. O cliente pode listar os recursos e ler `codax://ajuda/inicio` e
+`codax://ajuda/privacidade`; os resumos apontam para a fonte pública.
+
+Em PowerShell, na raiz do projeto, com Python 3.11 ou superior:
+
+```powershell
+py -m venv .venv-mcp
+.\.venv-mcp\Scripts\python.exe -m pip install -r mcp_demo/requirements.txt
+.\.venv-mcp\Scripts\python.exe -m unittest discover -s mcp_demo/tests -v
+```
+
+Para conectar, configure um host MCP compatível com recursos para iniciar
+o Python desse ambiente com os argumentos `-m mcp_demo.server` e a raiz
+do checkout como diretório de trabalho. O servidor aguarda mensagens do
+cliente; não é uma aplicação web. A validação usa o
+[SDK oficial do MCP para Python](https://py.sdk.modelcontextprotocol.io/)
+via subprocesso. Não há ferramentas de agente, índice RAG ou teste com
+Claude Code neste piloto. Veja a [especificação](docs/specs/001-mcp-documentacao.md).
+
 ## Requisitos
 
 - Windows 10 ou superior
