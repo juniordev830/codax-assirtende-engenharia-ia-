@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ConfigDict, model_validator
 from typing import Literal
 
 from app import sessions
+from app.documentacao import router as documentacao_router
 from app.github_readonly import list_public_repositories, read_public_repository
 from app.code_inspection import list_reviewable_files, inspect_public_source
 from app.ai_code_review import review_with_ai
@@ -37,6 +38,7 @@ Não solicite que o usuário envie chaves de API, senhas ou tokens pelo chat.
 """
 
 app = FastAPI(title="JARVIS Dev Local API", version="0.3.0")
+app.include_router(documentacao_router)
 
 app.add_middleware(
     CORSMiddleware,

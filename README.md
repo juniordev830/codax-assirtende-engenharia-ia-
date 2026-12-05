@@ -44,6 +44,33 @@ cliente; não é uma aplicação web. A validação usa o
 via subprocesso. Não há ferramentas de agente, índice RAG ou teste com
 Claude Code neste piloto. Veja a [especificação](docs/specs/001-mcp-documentacao.md).
 
+## Consulta ao guia com fontes
+
+O endpoint `POST /api/documentacao/consultar` consulta um catálogo
+pequeno e fixo a partir do guia público. Em modo local, devolve os trechos
+mais relevantes à pergunta e os links originais. Sem evidência,
+responde que não encontrou a informação. Não pesquisa no GitHub nem
+envia arquivos, histórico de conversa ou documentos privados.
+
+Corpo JSON para o modo local:
+
+```json
+{"pergunta":"Qual é a porta da API local?"}
+```
+
+Use a mesma autenticação das outras rotas do Codax. Para gerar o texto
+com os trechos recuperados (RAG), é preciso uma chave OpenAI configurada
+no backend e enviar também `"modo":"ia"` e
+`"confirma_processamento_externo":true`. Nesse caso, a pergunta e os
+trechos escolhidos são enviados à OpenAI e podem gerar custo. Não inclua
+segredos na pergunta. As fontes exibidas são as selecionadas pela API,
+não endereços inventados pelo modelo. Se a geração falhar, a API devolve
+os trechos locais.
+
+Não há mudança na interface. O caminho de IA foi testado com provedor
+simulado, não com conta real. Veja a
+[especificação](docs/specs/002-consulta-documentacao.md).
+
 ## Requisitos
 
 - Windows 10 ou superior
