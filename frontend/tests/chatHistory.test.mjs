@@ -86,3 +86,21 @@ test("drops invalid content, fake privileged roles and notices", () => {
   ]);
   assert.deepEqual(context, [{ role: "user", content: "oi" }]);
 });
+
+test("keeps and restores supplementary Unicode characters at the API turn limit", () => {
+  const text = "🚲".repeat(4000);
+  const message = { role: "assistant", text };
+  const box = storage();
+  assert.equal(saveHistory(box, [message, { ...message, text: text + "🚲" }]), true);
+  assert.equal(loadHistory(box).length, 1);
+  assert.ok(loadHistory(box)[0].text === text);
+});
+
+test("budgets the contiguous request history in Unicode code points", () => {
+  const text = "🚲".repeat(4000);
+  const messages = ["mais antigo", text, text, text].map(text => ({ role: "assistant", text }));
+  const context = buildContext(messages);
+  assert.equal(context.length, 3);
+  assert.equal(context.reduce((sum, turn) => sum + [...turn.content].length, 0), MAX_CONTEXT_CHARS);
+  assert.ok(context.every(turn => turn.content === text));
+});

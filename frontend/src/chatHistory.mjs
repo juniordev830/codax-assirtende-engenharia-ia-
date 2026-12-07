@@ -6,13 +6,20 @@ export const MAX_CONTEXT_TURNS = 12;
 export const MAX_CONTEXT_CHARS = 12000;
 const MAX_TURN_CHARS = 4000;
 
+// Match Python string lengths used by the backend history limits.
+function countCharacters(text) {
+  let count = 0;
+  for (const _ of text) count++;
+  return count;
+}
+
 export function normalizeMessages(messages) {
   if (!Array.isArray(messages)) return [];
   return messages
     .filter(item => item && (item.role === "user" || item.role === "assistant")
       && typeof item.text === "string"
       && item.text.trim().length > 0
-      && item.text.length <= MAX_TURN_CHARS
+      && countCharacters(item.text) <= MAX_TURN_CHARS
       && !item.kind)
     .map(item => ({ role: item.role, text: item.text }))
     .slice(-MAX_SAVED_MESSAGES);
@@ -26,9 +33,10 @@ export function buildContext(messages) {
   // Keep a contiguous window of the most recent turns. Older turns are dropped.
   for (let index = recent.length - 1; index >= 0; index--) {
     const turn = recent[index];
-    if (characters + turn.text.length > MAX_CONTEXT_CHARS) break;
+    const length = countCharacters(turn.text);
+    if (characters + length > MAX_CONTEXT_CHARS) break;
     selected.unshift({ role: turn.role, content: turn.text });
-    characters += turn.text.length;
+    characters += length;
   }
   return selected;
 }
