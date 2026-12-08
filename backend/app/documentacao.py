@@ -31,6 +31,8 @@ class Trecho:
     titulo: str
     url: str
     termos: frozenset[str]
+    assuntos: frozenset[str]
+    intencoes: frozenset[str]
     texto: str
 
 
@@ -38,6 +40,8 @@ _GUIA = (
     Trecho(
         "api", "Iniciar a API local", _FONTE + "#3-iniciar-a-api",
         frozenset({"iniciar", "uvicorn", "fastapi", "api", "backend", "health", "8765"}),
+        frozenset({"api", "backend", "uvicorn", "fastapi", "health", "8765"}),
+        frozenset({"iniciar", "subir", "rodar", "porta", "loopback", "endereco"}),
         "A API local do Codax usa FastAPI e Uvicorn. O exemplo do README usa "
         "o endereço de loopback 127.0.0.1 na porta 8765; GET /api/health "
         "indica se a API está ativa.",
@@ -45,6 +49,8 @@ _GUIA = (
     Trecho(
         "privacidade", "Histórico e privacidade", _FONTE + "#estado-atual",
         frozenset({"historico", "memoria", "privacidade", "navegador", "conversas", "mensagens"}),
+        frozenset({"historico", "memoria", "privacidade", "navegador", "conversas", "conversa", "mensagens"}),
+        frozenset({"limite", "quantas", "quantos", "salvar", "guardar", "apagar", "limpar", "opcional"}),
         "O histórico no navegador é opcional e pode ser apagado. O histórico "
         "salvo no navegador é limitado a 40 mensagens; cada requisição de chat "
         "usa até 12 mensagens anteriores e 12.000 caracteres de contexto.",
@@ -52,6 +58,8 @@ _GUIA = (
     Trecho(
         "ia", "Modo local e IA externa", _FONTE + "#2-habilitar-respostas-generativas-opcional",
         frozenset({"chave", "modelo", "openai", "generativa", "custos", "cobranca", "pago"}),
+        frozenset({"ia", "chave", "modelo", "openai", "generativa"}),
+        frozenset({"configurar", "habilitar", "ativar", "custos", "custo", "cobranca", "pago"}),
         "O chat sem chave oferece respostas locais determinísticas. Com "
         "OPENAI_API_KEY configurada no backend, o Codax pode usar a OpenAI "
         "Responses API, cobrada separadamente da assinatura ChatGPT.",
@@ -76,8 +84,12 @@ def _selecionar(pergunta: str) -> list[Trecho]:
     texto = unicodedata.normalize("NFKD", pergunta.casefold())
     texto = "".join(char for char in texto if not unicodedata.combining(char))
     termos = frozenset(re.findall(r"[a-z0-9]+", texto))
-    avaliados = sorted(_GUIA, key=lambda trecho: -len(termos & trecho.termos))
-    return [trecho for trecho in avaliados if termos & trecho.termos][:2]
+    # General vocabulary can rank eligible excerpts, but cannot establish relevance.
+    elegiveis = [
+        trecho for trecho in _GUIA
+        if termos & trecho.assuntos and termos & trecho.intencoes
+    ]
+    return sorted(elegiveis, key=lambda trecho: -len(termos & trecho.termos))[:2]
 
 
 async def _gerar(pergunta: str, trechos: list[Trecho], chave: str) -> str:
