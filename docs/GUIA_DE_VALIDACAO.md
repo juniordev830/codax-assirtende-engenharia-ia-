@@ -10,7 +10,11 @@ Assistente local com backend FastAPI e frontend React, modo sem chave e integra�
 
 ## Reprodução local
 
-Instalar requisitos de `backend/requirements.txt`, executar testes em `backend/tests/`; consultar scripts de `frontend/package.json` antes de buildar a interface.
+Instalar requisitos de `backend/requirements.txt`, executar testes em `backend/tests/`; consultar scripts de `frontend/package.json` antes de buildar a interface. Use a configuração de desenvolvimento local descrita no [README](../README.md#configuração): copie a configuração de exemplo para um novo `.env` sem sobrescrever arquivos existentes, mantenha a chave de IA vazia e limite a aplicação ao loopback.
+
+O teste `test_local_configuration.py` verifica a configuração de exemplo e valores de chave vazios/ilustrativos nos endpoints de saúde, capacidades, chat, documentação e revisões de código. `test_openai_transport.py` valida a serialização da opção `store=false` em solicitações simuladas, sem chaves reais ou chamadas ao provedor. Consulte o [ciclo de vida do Node.js](https://nodejs.org/en/about/previous-releases) para manter o ambiente de build suportado.
+
+A CI valida Python 3.10 e 3.12; as dependências resolvidas diferem por versão e são auditadas sem reinstalá-las durante a auditoria. As versões mínimas de FastAPI e Uvicorn para Python 3.10 são preservadas nos marcadores do arquivo de requisitos. A atualização das dependências deve manter ambos os conjuntos instaláveis e sem vulnerabilidades conhecidas; a existência de testes verdes em uma versão não prova segurança da outra.
 
 Ao alterar funcionalidade, registrar no PR os comandos executados e os resultados; não tratar verificações não executadas como aprovadas.
 

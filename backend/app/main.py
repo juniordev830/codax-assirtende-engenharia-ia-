@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ConfigDict, model_validator
 from typing import Literal
 
 from app import sessions
+from app.config import openai_api_key
 from app.documentacao import router as documentacao_router
 from app.github_readonly import list_public_repositories, read_public_repository
 from app.code_inspection import list_reviewable_files, inspect_public_source
@@ -231,7 +232,7 @@ def health():
     return {
         "status": "ok",
         "service": "jarvis-dev-local",
-        "ai_configured": bool(os.getenv("OPENAI_API_KEY")),
+        "ai_configured": bool(openai_api_key()),
         "model": MODEL,
         "time_utc": datetime.now(timezone.utc).isoformat(),
     }
@@ -244,8 +245,8 @@ def capabilities():
         "service": "jarvis-dev-local",
         "api_version": "0.3.0",
         "ai": {
-            "configured": bool(os.getenv("OPENAI_API_KEY")),
-            "model": MODEL if os.getenv("OPENAI_API_KEY") else "rules",
+            "configured": bool(openai_api_key()),
+            "model": MODEL if openai_api_key() else "rules",
         },
         "github": {
             "read_only": True,
@@ -301,7 +302,7 @@ async def chat(payload: ChatRequest):
     if not message:
         raise HTTPException(status_code=422, detail="A mensagem não pode estar vazia.")
 
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = openai_api_key()
     if not api_key:
         return {"reply": local_reply(message), "mode": "local", "model": "rules"}
 
@@ -315,6 +316,7 @@ async def chat(payload: ChatRequest):
                     {"role": "user", "content": message},
                 ],
                 max_output_tokens=900,
+                store=False,
             )
         answer = (response.output_text or "").strip()
         if not answer:
