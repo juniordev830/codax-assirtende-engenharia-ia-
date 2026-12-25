@@ -15,6 +15,7 @@ from openai import (
 
 from app.code_inspection import inspect_public_source, safe_source_path
 from app.github_readonly import NAME_PATTERN
+from app.config import openai_api_key
 
 MAX_AI_SOURCE_CHARS = 12000
 MAX_AI_OUTPUT_TOKENS = 1100
@@ -54,7 +55,7 @@ async def review_with_ai(repository: str, path: str, expected_sha: str):
     if not isinstance(expected_sha, str) or re.fullmatch(r"[a-fA-F0-9]{40}", expected_sha) is None:
         raise HTTPException(status_code=422, detail="Identificador do arquivo inválido.")
 
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = openai_api_key()
     if not api_key:
         raise HTTPException(status_code=503, detail="IA externa desativada. Configure OPENAI_API_KEY no backend; a revisão local continua gratuita.")
 
@@ -87,6 +88,7 @@ async def review_with_ai(repository: str, path: str, expected_sha: str):
                 instructions=AI_REVIEW_INSTRUCTIONS,
                 input=prompt,
                 max_output_tokens=MAX_AI_OUTPUT_TOKENS,
+                store=False,
             )
         analysis = (response.output_text or "").strip()
         if not analysis:

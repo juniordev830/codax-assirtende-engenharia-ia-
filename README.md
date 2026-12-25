@@ -73,9 +73,9 @@ simulado, não com conta real. Veja a
 
 ## Requisitos
 
-- Windows 10 ou superior
-- Python 3.10+
-- Node.js LTS
+- Linux ou Windows. O frontend é verificado no Ubuntu e no Windows do GitHub Actions; prefira sistemas operacionais ainda suportados.
+- Python 3.10 ou superior: o CI do backend verifica especificamente 3.10 e 3.12; prefira 3.12 para um novo ambiente. O piloto MCP usa 3.12 na CI.
+- Node.js 24 LTS (Linux e Windows no CI; versão 20 [encerrou o suporte](https://nodejs.org/en/about/previous-releases)).
 - Chave da OpenAI API apenas se quiser habilitar respostas generativas (uso da API é cobrado separadamente da assinatura ChatGPT)
 - VS Code (opcional)
 
@@ -85,9 +85,19 @@ simulado, não com conta real. Veja a
 
 Você pode iniciar a aplicação sem configurar chave de IA. Nesse modo, o assistente responde a um conjunto limitado de orientações determinísticas e deixa claro que não é uma IA generativa. Não há cobrança de API.
 
+No diretório `backend`, crie o arquivo local `.env` a partir de `.env.example`, **somente se ainda não existir**. Para o modo local, confira estes valores:
+
+```dotenv
+CODAX_ENV=development
+OPENAI_API_KEY=
+CODAX_ACCESS_TOKEN=
+```
+
+Assim, a API aceita o chat sem autenticação apenas no loopback. Sem configuração explícita, o servidor assume produção e bloqueia acesso não autenticado; não altere esse comportamento para expor a interface na rede. Se já usa um `.env`, preserve as demais configurações e remova valores de exemplo antigos da chave.
+
 ### 2. Habilitar respostas generativas (opcional)
 
-Se quiser usar a OpenAI, na pasta `backend`, copie `.env.example` para `.env` e configure sua chave localmente:
+Se quiser usar a OpenAI, edite seu arquivo `backend/.env` localmente e configure uma chave válida (o valor abaixo é apenas ilustrativo):
 
 ```dotenv
 OPENAI_API_KEY=sua_chave_real
@@ -101,12 +111,28 @@ Nunca publique o arquivo `.env` nem compartilhe a chave. O arquivo está listado
 No PowerShell, dentro de `backend`:
 
 ```powershell
-py -m venv .venv
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8765
 ```
 
-Teste `http://127.0.0.1:8765/api/health`. O campo `ai_configured` indica se a variável da chave foi carregada.
+No Linux, os comandos equivalentes dentro de `backend` são:
+
+```bash
+test -e .env || cp .env.example .env
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8765
+```
+
+Teste `http://127.0.0.1:8765/api/health`. No modo local inicial, espere `"status": "ok"` e `"ai_configured": false`; este indicador verifica a configuração, não a validade de uma chave nem a disponibilidade do provedor. Em outro terminal, confirme a resposta de chat local (PowerShell):
+
+```powershell
+Invoke-RestMethod -Uri http://127.0.0.1:8765/api/chat -Method Post -ContentType 'application/json' -Body '{"message":"Ajude-me com Python"}'
+```
+
+O campo `mode` deve ser `local`.
 
 ### 4. Iniciar a interface
 
@@ -196,7 +222,7 @@ Na aba **Revisão múltipla** do Codax, selecione um repositório público e at�
 - **Cancelar resposta** interrompe a espera no navegador. Limpar a conversa também descarta qualquer resposta pendente. O servidor ou provedor externo pode já ter recebido a solicitação; o cancelamento não garante que o processamento ou uma eventual cobrança sejam interrompidos.
 - **Baixar conversa** cria um arquivo de texto com as mensagens atualmente exibidas, diretamente no navegador e sem solicitar salvamento do histórico. O arquivo pode conter informações pessoais; guarde-o com cuidado. Não há sincronização entre dispositivos.
 - O backend **não persiste conversas**; o contexto é enviado pelo próprio navegador a cada chamada. Histórico salvo pode ser lido por quem tiver acesso ao mesmo perfil do navegador.
-- **Não envie senhas, tokens, credenciais ou outros segredos pelo chat.** Se a integração com a OpenAI estiver ativa, o contexto incluído na requisição é enviado à API externa.
+- **Não envie senhas, tokens, credenciais ou outros segredos pelo chat.** Se a integração com a OpenAI estiver ativa, o contexto incluído na requisição é enviado à API externa. Chat, consulta de documentação e revisões de código solicitam `store=false` para evitar armazenamento da resposta para recuperação posterior; isso não garante retenção zero pelo provedor. Consulte as [condições de tratamento de dados da API](https://developers.openai.com/api/docs/guides/your-data#v1responses).
 
 ## Testes automatizados
 
@@ -208,13 +234,25 @@ Na pasta `backend`:
 
 Os testes verificam o endpoint de saúde, o modo local sem chave, a rejeição de mensagens em branco e uma resposta simulada da IA, sem consumir créditos da API.
 
-O GitHub Actions executa os testes do backend e do frontend (incluindo verificação de dependências e build). Para testar a memória no frontend:
+O GitHub Actions executa todos os testes do backend em Python 3.10 e 3.12, resolve e audita separadamente as dependências realmente instaladas em ambas as versões, verifica consistência com `pip check` e preserva os testes do frontend no Linux e Windows com Node.js 24. No Linux, a interface compilada também passa por um teste de navegador Chromium. Para testar a memória no frontend:
 
 ```powershell
 cd frontend
 npm test
 npm run build
 ```
+
+Teste de navegador com Chromium (instala o navegador de teste localmente, não exige chaves ou contas):
+
+```bash
+cd frontend
+npm ci
+npm run build
+npx playwright-core install chromium
+npm run test:browser
+```
+
+O teste percorre 320, 390, 768 e 1366 pixels, confirma chat sem chave e impede conexões externas com respostas HTTP fictícias. Não comprova o funcionamento do provedor real ou do GitHub. Em Linux, pode-se usar um Chromium previamente instalado definindo `CHROMIUM_PATH`.
 
 Para testar o backend sem consumir créditos de IA:
 
@@ -225,6 +263,47 @@ python -m pytest -q
 
 
 ## Arquitetura
+
+```mermaid
+flowchart TD
+    subgraph UI["Navegador (React)"]
+        APP["App.jsx • chat e navegação"]
+        REV["CodeReviewPanel / MultiReviewPanel"]
+        HIST["chatHistory.mjs • armazenamento opcional"]
+        APP -->|"seleção explícita"| REV
+        APP -->|"histórico local"| HIST
+    end
+    subgraph API["Backend (FastAPI, app/main.py)"]
+        ACCESS["Controle de acesso e limites"]
+        SESSION["sessions.py • autenticação"]
+        RULES["Chat local"]
+        GUIDE["documentacao.py • consulta de trechos"]
+        REPO["github_readonly.py / code_inspection.py"]
+        AI["ai_code_review.py / multi_file_review.py"]
+        ACCESS --> SESSION
+        ACCESS --> RULES
+        ACCESS --> GUIDE
+        ACCESS --> REPO
+        ACCESS --> AI
+        AI -->|"revalida arquivos públicos"| REPO
+    end
+    APP -->|"HTTP local ou HTTPS"| ACCESS
+    REV -->|"seleções e consentimento"| ACCESS
+    SESSION -->|"digest, prazo e revogação"| DB[("SQLite privado")]
+    REPO -->|"somente leitura pública"| GH["GitHub API"]
+    RULES -.->|"chave configurada"| OPENAI["OpenAI Responses API"]
+    GUIDE -.->|"IA solicitada e consentida"| OPENAI
+    AI -.->|"consentimento e chave"| OPENAI
+    MCP["mcp_demo/server.py • stdio independente"] -->|"recursos públicos fixos"| HELP["Guia de ajuda"]
+    classDef app fill:#dbeafe,stroke:#1d4ed8,color:#172554;
+    classDef local fill:#dcfce7,stroke:#166534,color:#14532d;
+    classDef external fill:#fef3c7,stroke:#92400e,color:#451a03;
+    class APP,REV,HIST app;
+    class ACCESS,SESSION,RULES,GUIDE,REPO,AI,DB,MCP,HELP local;
+    class GH,OPENAI external;
+```
+
+O [documento de arquitetura](docs/ARQUITETURA.md) detalha os módulos. O piloto MCP roda separadamente, e nenhuma das integrações tem permissão para alterar repositórios.
 
 - `frontend/`: interface React/Vite, recursos de voz e memória opcional do navegador.
 - `frontend/src/chatHistory.mjs`: limite, serialização e limpeza de contexto.
@@ -239,7 +318,8 @@ python -m pytest -q
 - `frontend/src/codeReviewApi.mjs`: chamadas de revisão a partir do navegador.
 - `backend/app/main.py`: API FastAPI, validação de mensagens e integração com a OpenAI.
 - `backend/tests/`: testes automatizados de contrato da API.
-- `.github/workflows/ci.yml`: testes automatizados do backend e build do frontend.
+- `.github/workflows/backend-tests.yml`: testes do backend em Python 3.10/3.12 e auditoria da resolução de dependências 3.10.
+- `.github/workflows/ci.yml`: auditoria e testes do backend 3.12 e build/testes do frontend Linux e Windows.
 
 ## Próximas etapas
 

@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import APIRouter
 from openai import AsyncOpenAI, OpenAIError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from app.config import openai_api_key
 
 
 router = APIRouter(prefix="/api/documentacao", tags=["documentação"])
@@ -122,7 +123,7 @@ async def consultar(pedido: Consulta):
     fontes = [{"id": item.id, "titulo": item.titulo, "url": item.url} for item in trechos]
     resposta_local = "\n\n".join(item.texto for item in trechos)
     if pedido.modo == "ia":
-        chave = os.getenv("OPENAI_API_KEY")
+        chave = openai_api_key()
         if chave:
             try:
                 gerada = await _gerar(pedido.pergunta, trechos, chave)

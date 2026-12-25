@@ -15,6 +15,7 @@ from openai import APIConnectionError, APIStatusError, AuthenticationError, Asyn
 from app.ai_code_review import contains_probable_secret
 from app.code_inspection import inspect_public_source, safe_source_path
 from app.github_readonly import NAME_PATTERN
+from app.config import openai_api_key
 
 MAX_FILES = 3
 MAX_LOCAL_CHARACTERS = 18000
@@ -133,7 +134,7 @@ async def propose_multifile_diff(repository: str, selections: list[dict]):
     # Preconditions are checked before fetching source, even if API is disabled.
     _validate_repository(repository)
     _validate_selections(selections)
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = openai_api_key()
     if not api_key:
         raise HTTPException(status_code=503, detail="Configure OPENAI_API_KEY no backend para propostas com IA.")
 
@@ -157,6 +158,7 @@ async def propose_multifile_diff(repository: str, selections: list[dict]):
                 instructions=DIFF_INSTRUCTIONS,
                 input="\n".join(parts),
                 max_output_tokens=MAX_AI_OUTPUT_TOKENS,
+                store=False,
             )
         proposals = render_proposed_diffs(response.output_text, files)
         return {

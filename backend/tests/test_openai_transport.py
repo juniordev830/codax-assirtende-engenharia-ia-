@@ -89,6 +89,7 @@ def test_chat_serializes_history_and_extracts_output_text(client, provider):
     assert response.status_code == 200, response.text
     assert response.json() == {"reply": "Resposta simulada", "mode": "openai", "model": main.MODEL}
     assert len(requests) == 1
+    assert requests[0]["store"] is False
     assert requests[0]["input"] == history + [{"role": "user", "content": "Minha mensagem"}]
     assert requests[0]["model"] == main.MODEL
 
@@ -104,6 +105,7 @@ def test_code_review_parses_real_client_response(client, provider, synthetic_sou
     assert response.json()["analysis"] == "Inclua um teste."
     assert response.json()["modified_files"] is False
     assert len(requests) == 1
+    assert requests[0]["store"] is False
     assert "return 1" in requests[0]["input"]
 
 
@@ -125,6 +127,7 @@ def test_multifile_preview_decodes_json_from_output_text(client, provider, synth
     assert response.json()["modified_files"] is False
     assert "+def total() -> int:" in response.json()["proposals"][0]["diff"]
     assert len(requests) == 1
+    assert requests[0]["store"] is False
     assert "return 1" in requests[0]["input"]
 
 

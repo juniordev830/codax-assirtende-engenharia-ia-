@@ -84,3 +84,10 @@
 .multi-review-results .review-findings{display:block}
 .multi-review-results .review-findings li{margin:6px 0}
 @media(max-width:760px){.multi-file-list{grid-template-columns:1fr}.multi-file-item small{margin-left:4px}}
+
+/* Keep the decorative hero rings inside the mobile viewport. */
+@media (max-width: 760px) {
+  .hero > div:first-child { min-width: 0; }
+  .hero .orb-wrap { flex: 0 0 90px; transform: none; overflow: hidden; }
+  .hero .orb { transform: scale(.55); }
+}
