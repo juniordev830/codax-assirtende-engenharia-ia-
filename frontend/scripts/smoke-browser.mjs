@@ -63,9 +63,51 @@ try {
       assert.equal(chats, 1);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
         `Horizontal overflow at ${width}px after chat`);
+      // A browser may reject deletion even when reading and writing work.
+      const remember = page.getByRole("checkbox", { name: "Salvar conversa neste navegador" });
+      await remember.check();
+      await page.getByText("Histórico salvo somente neste navegador.").waitFor();
+      await page.evaluate(() => {
+        window.realRemoveItem = Storage.prototype.removeItem;
+        Storage.prototype.removeItem = function (key) {
+          if (key === "codax.chat.history.v1") throw new DOMException("fixture", "SecurityError");
+          return window.realRemoveItem.call(this, key);
+        };
+      });
+      await remember.uncheck();
+      await page.getByText("O histórico pode permanecer no navegador.", { exact: false }).waitFor({timeout: 3000});
+      assert.equal(await remember.isChecked(), false);
+      const saved = await page.evaluate(() => localStorage.getItem("codax.chat.history.v1"));
+      assert.ok(saved.includes(responder));
+      assert.equal(await page.evaluate(() => localStorage.getItem("codax.chat.remember.v1")), "false");
+      await page.getByRole("textbox", { name: "Mensagem", exact: true }).fill("Ajude-me com Python");
+      await page.getByRole("button", { name: "Enviar" }).click();
+      await page.locator(".bubble").filter({ hasText: responder }).nth(1).waitFor();
+      assert.equal(chats, 2);
+      assert.equal(await page.evaluate(() => localStorage.getItem("codax.chat.history.v1")), saved);
+      await page.getByRole("button", { name: "Limpar conversa" }).click();
+      await page.getByText("O histórico pode permanecer no navegador.", { exact: false }).waitFor({timeout: 3000});
+      assert.equal(await page.evaluate(() => localStorage.getItem("codax.chat.history.v1")), saved);
+      await page.reload();
+      assert.equal(await remember.isChecked(), false);
+      assert.equal(await page.locator(".bubble").filter({ hasText: responder }).count(), 0);
+      // Preference writes may also fail. The visible opt-out must still stop saving.
+      await remember.check();
+      await page.getByText("Histórico salvo somente neste navegador.").waitFor();
+      await page.evaluate(() => {
+        const original = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (key === "codax.chat.remember.v1") throw new DOMException("fixture", "SecurityError");
+          return original.call(this, key, value);
+        };
+      });
+      await remember.uncheck();
+      await page.getByText("Histórico removido, mas a preferência não foi salva.", { exact: false }).waitFor();
+      assert.equal(await remember.isChecked(), false);
+      assert.equal(await page.evaluate(() => localStorage.getItem("codax.chat.history.v1")), null);
       assert.deepEqual(errors, []);
       assert.deepEqual(blocked, [], "Unexpected connection attempted");
-      console.log(`${width}px: rendered local mode and chat, no horizontal overflow or browser errors`);
+      console.log(`${width}px: rendered local chat and tested blocked history deletion/preference, no overflow or errors`);
     } finally {
       await context.close();
     }
