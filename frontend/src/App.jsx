@@ -73,17 +73,37 @@ export default function App() {
   useEffect(() => () => { chatRequest.current.cancel(); }, []);
 
   function changeHistoryPreference(enabled) {
+    if (!enabled) {
+      // Stop future saves even if the browser refuses to change its storage.
+      setRememberHistory(false);
+      let removed = false;
+      let preferenceSaved = false;
+      try {
+        const storage = window.localStorage;
+        removed = clearHistory(storage);
+        storage.setItem(HISTORY_PREFERENCE_KEY, "false");
+        preferenceSaved = true;
+      } catch { /* Report each incomplete operation below. */ }
+      setMemoryNotice(!removed
+        ? "O histórico pode permanecer no navegador. Limpe os dados do site."
+          + (!preferenceSaved ? " A preferência também não foi salva." : "")
+        : !preferenceSaved
+          ? "Histórico removido, mas a preferência não foi salva. Confira ao reabrir."
+          : "Histórico local removido; conversa atual continua aberta.");
+      return;
+    }
     try {
       const storage = window.localStorage;
-      if (enabled && !saveHistory(storage, messages)) throw new Error("storage-unavailable");
-      if (!enabled) clearHistory(storage);
-      storage.setItem(HISTORY_PREFERENCE_KEY, enabled ? "true" : "false");
-      setRememberHistory(enabled);
-      setMemoryNotice(enabled
-        ? "Histórico salvo somente neste navegador."
-        : "Histórico local removido; conversa atual continua aberta.");
+      // Persist consent before saving content. Failed storage must not opt in.
+      storage.setItem(HISTORY_PREFERENCE_KEY, "true");
+      if (!saveHistory(storage, messages)) {
+        try { storage.setItem(HISTORY_PREFERENCE_KEY, "false"); } catch { /* Report failure. */ }
+        throw new Error("storage-unavailable");
+      }
+      setRememberHistory(true);
+      setMemoryNotice("Histórico salvo somente neste navegador.");
     } catch {
-      setMemoryNotice("Não foi possível mudar a configuração de memória.");
+      setMemoryNotice("Não foi possível mudar a configuração de memória. Confira ao reabrir.");
     }
   }
 
@@ -92,8 +112,11 @@ export default function App() {
     setBusy(false);
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     setMessages(INITIAL_MESSAGES);
-    try { clearHistory(window.localStorage); } catch { /* Storage may be blocked. */ }
-    setMemoryNotice("Conversa limpa. O histórico anterior não será enviado à IA.");
+    let removed = false;
+    try { removed = clearHistory(window.localStorage); } catch { /* Storage may be blocked. */ }
+    setMemoryNotice(removed
+      ? "Conversa limpa. O histórico anterior não será enviado à IA."
+      : "Conversa atual limpa. O histórico pode permanecer no navegador. Limpe os dados do site.");
   }
 
   function exportConversation() {
