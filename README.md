@@ -220,6 +220,7 @@ Na aba **Revisão múltipla** do Codax, selecione um repositório público e at�
 - O histórico aparece durante a sessão. Marcar **Salvar conversa neste navegador** grava até 40 mensagens no armazenamento local do navegador. Essa opção vem **desativada por padrão** e não sincroniza entre dispositivos.
 - Desmarcar a memória interrompe novos salvamentos na conversa atual, mesmo se o navegador bloquear a remoção. Se apagar o histórico ou salvar a preferência falhar, a interface avisa em vez de confirmar uma exclusão não realizada; confira a preferência ao reabrir e use a limpeza de dados do site se necessário.
 - **Limpar conversa** apaga o histórico exibido, o rascunho e o histórico salvo neste navegador; cancela também um ditado pendente. Desativar o salvamento remove o histórico gravado, mas mantém as mensagens visíveis até limpar ou recarregar a página.
+- Respostas faladas começam desativadas em cada abertura; ative-as explicitamente no botão de voz. Desativar interrompe a fala e impede que uma resposta ainda pendente seja lida enquanto a opção estiver desligada. A síntese depende do navegador e pode usar serviços externos; não ative para conteúdo confidencial.
 - O microfone preenche o rascunho para revisão, sem enviar automaticamente ao Codax. Cancelar o ditado, limpar a conversa, digitar, enviar ou mudar de módulo descarta resultados atrasados. O reconhecimento de voz depende do navegador, que pode processar áudio em um serviço externo; não use o microfone para conteúdo confidencial.
 - **Cancelar resposta** interrompe a espera no navegador. Limpar a conversa também descarta qualquer resposta pendente. O servidor ou provedor externo pode já ter recebido a solicitação; o cancelamento não garante que o processamento ou uma eventual cobrança sejam interrompidos.
 - **Baixar conversa** cria um arquivo de texto com as mensagens atualmente exibidas, diretamente no navegador e sem solicitar salvamento do histórico. O arquivo pode conter informações pessoais; guarde-o com cuidado. Não há sincronização entre dispositivos.
@@ -272,7 +273,7 @@ flowchart TD
         APP["App.jsx • chat e navegação"]
         REV["CodeReviewPanel / MultiReviewPanel"]
         HIST["chatHistory.mjs • armazenamento opcional"]
-        DRAFT["Ditado do navegador • rascunho"]
+        DRAFT["Voz opcional • fala opt-in e ditado em rascunho"]
         DRAFT -->|"revisão e envio explícito"| APP
         APP -->|"seleção explícita"| REV
         APP -->|"histórico local"| HIST
