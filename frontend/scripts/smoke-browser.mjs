@@ -50,6 +50,14 @@ try {
       });
 
       const page = await context.newPage();
+      await page.addInitScript(() => {
+        // Synthetic recognizer: no audio capture and no speech service.
+        window.SpeechRecognition = class {
+          start() { window.fixtureResult = this.onresult; }
+          stop() {}
+          abort() {}
+        };
+      });
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
       await page.goto(origin, { waitUntil: "domcontentloaded" });
@@ -57,6 +65,28 @@ try {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
         `Horizontal overflow at ${width}px before chat`);
       await page.getByTitle("Ativar/desativar respostas faladas").click();
+      const mic = page.getByTitle("Falar em português");
+      const input = page.getByRole("textbox", { name: "Mensagem", exact: true });
+      await mic.click();
+      await page.evaluate(() => window.fixtureResult({ results: [[{ transcript: "Ajude-me com Python" }]] }));
+      await page.waitForFunction(() => document.querySelector('input[aria-label="Mensagem"]').value === "Ajude-me com Python");
+      assert.equal(await input.inputValue(), "Ajude-me com Python",
+        "Dictation must fill the draft, not automatically send");
+      assert.equal(chats, 0);
+      await mic.click();
+      await page.getByRole("button", { name: "Limpar conversa" }).click();
+      await page.evaluate(() => window.fixtureResult({ results: [[{ transcript: "Ajude-me com Python" }]] }));
+      assert.equal(await input.inputValue(), "");
+      assert.equal(chats, 0, "A stale speech result must not send");
+      await mic.click();
+      await input.fill("Texto digitado");
+      await page.evaluate(() => window.fixtureResult({ results: [[{ transcript: "Ajude-me com Python" }]] }));
+      assert.equal(await input.inputValue(), "Texto digitado");
+      await mic.click();
+      await mic.click();
+      await page.evaluate(() => window.fixtureResult({ results: [[{ transcript: "Ajude-me com Python" }]] }));
+      assert.equal(await input.inputValue(), "Texto digitado");
+      assert.equal(chats, 0);
       await page.getByRole("textbox", { name: "Mensagem", exact: true }).fill("Ajude-me com Python");
       await page.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".bubble").filter({ hasText: responder }).waitFor();
@@ -107,7 +137,7 @@ try {
       assert.equal(await page.evaluate(() => localStorage.getItem("codax.chat.history.v1")), null);
       assert.deepEqual(errors, []);
       assert.deepEqual(blocked, [], "Unexpected connection attempted");
-      console.log(`${width}px: rendered local chat and tested blocked history deletion/preference, no overflow or errors`);
+      console.log(`${width}px: rendered local chat and tested draft-only dictation, stale callbacks and blocked history deletion/preference, no overflow or errors`);
     } finally {
       await context.close();
     }

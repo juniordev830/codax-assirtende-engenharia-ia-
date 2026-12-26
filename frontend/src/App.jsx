@@ -70,7 +70,24 @@ export default function App() {
       .catch(() => { setOnline(false); setAiConfigured(false); });
   }, []);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
-  useEffect(() => () => { chatRequest.current.cancel(); }, []);
+  useEffect(() => () => {
+    chatRequest.current.cancel();
+    const rec = recognition.current;
+    recognition.current = null;
+    try { rec?.abort(); } catch { /* Already inactive. */ }
+  }, []);
+
+  function stopDictation() {
+    const rec = recognition.current;
+    recognition.current = null;
+    setListening(false);
+    try { rec?.abort(); } catch { /* Already inactive. */ }
+  }
+
+  function switchModule(module) {
+    stopDictation();
+    setActiveModule(module);
+  }
 
   function changeHistoryPreference(enabled) {
     if (!enabled) {
@@ -108,6 +125,8 @@ export default function App() {
   }
 
   function resetConversation() {
+    stopDictation();
+    setMessage("");
     chatRequest.current.cancel();
     setBusy(false);
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -152,7 +171,7 @@ export default function App() {
   }
 
   function openGithub() {
-    setActiveModule("github");
+    switchModule("github");
     if (!githubLoaded && !githubLoading) refreshGithub();
   }
 
@@ -180,6 +199,7 @@ export default function App() {
   async function send(text = message) {
     const value = text.trim();
     if (!value || busy) return;
+    stopDictation();
     const request = chatRequest.current.start();
     if (!request) return;
     const history = buildContext(messages);
@@ -217,13 +237,33 @@ export default function App() {
       appendMessage({ role: "assistant", kind: "notice", text: "Reconhecimento de voz indisponível neste navegador. Tente Edge ou Chrome atualizado." });
       return;
     }
-    if (listening) { recognition.current?.stop(); setListening(false); return; }
-    const rec = new SpeechRecognition();
-    rec.lang = "pt-BR"; rec.continuous = false; rec.interimResults = false;
-    rec.onresult = e => { const transcript = e.results?.[0]?.[0]?.transcript || ""; setListening(false); if (transcript) send(transcript); };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
-    recognition.current = rec; setListening(true); rec.start();
+    if (recognition.current) { stopDictation(); return; }
+    try {
+      const rec = new SpeechRecognition();
+      rec.lang = "pt-BR"; rec.continuous = false; rec.interimResults = false;
+      function finish() {
+        if (recognition.current !== rec) return false;
+        recognition.current = null;
+        setListening(false);
+        return true;
+      }
+      rec.onresult = e => {
+        if (!finish()) return;
+        const transcript = e.results?.[0]?.[0]?.transcript || "";
+        // Dictation is a draft; send only when the user explicitly submits.
+        if (transcript) setMessage(Array.from(transcript).slice(0, 4000).join(""));
+      };
+      rec.onerror = () => {
+        if (finish()) setMemoryNotice("Não foi possível concluir o ditado neste navegador.");
+      };
+      rec.onend = finish;
+      recognition.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      stopDictation();
+      setMemoryNotice("Não foi possível iniciar o ditado neste navegador.");
+    }
   }
 
   const systemStatus = !online ? "Aguardando backend" : aiConfigured ? "IA conectada" : "Modo local · sem API paga";
@@ -264,7 +304,7 @@ export default function App() {
       <span role="status">{accessStatus}</span>
     </form>
     <section className="workspace">
-      <aside className="sidebar"><div className="section-label">MÓDULOS</div><button type="button" className={`nav-item ${activeModule === "assistant" ? "active" : ""}`} onClick={() => setActiveModule("assistant")} aria-pressed={activeModule === "assistant"}><Bot size={17}/> Assistente</button><button type="button" className={`nav-item ${activeModule === "review" ? "active" : ""}`} onClick={() => setActiveModule("review")} aria-pressed={activeModule === "review"}><Code2 size={17}/> Revisão de código <small>LEITURA</small></button><button type="button" className={`nav-item ${activeModule === "multi" ? "active" : ""}`} onClick={() => setActiveModule("multi")} aria-pressed={activeModule === "multi"}><Code2 size={17}/> Revisão múltipla <small>DIFF</small></button><button type="button" className={`nav-item ${activeModule === "github" ? "active" : ""}`} onClick={openGithub} aria-pressed={activeModule === "github"}><GitFork size={17}/> GitHub <small>LEITURA</small></button><div className="security-note"><ShieldCheck size={18}/><div><strong>Proteção ativa</strong><p>A IA conversa e orienta, mas ainda não executa comandos nem altera arquivos.</p></div></div></aside>
+      <aside className="sidebar"><div className="section-label">MÓDULOS</div><button type="button" className={`nav-item ${activeModule === "assistant" ? "active" : ""}`} onClick={() => switchModule("assistant")} aria-pressed={activeModule === "assistant"}><Bot size={17}/> Assistente</button><button type="button" className={`nav-item ${activeModule === "review" ? "active" : ""}`} onClick={() => switchModule("review")} aria-pressed={activeModule === "review"}><Code2 size={17}/> Revisão de código <small>LEITURA</small></button><button type="button" className={`nav-item ${activeModule === "multi" ? "active" : ""}`} onClick={() => switchModule("multi")} aria-pressed={activeModule === "multi"}><Code2 size={17}/> Revisão múltipla <small>DIFF</small></button><button type="button" className={`nav-item ${activeModule === "github" ? "active" : ""}`} onClick={openGithub} aria-pressed={activeModule === "github"}><GitFork size={17}/> GitHub <small>LEITURA</small></button><div className="security-note"><ShieldCheck size={18}/><div><strong>Proteção ativa</strong><p>A IA conversa e orienta, mas ainda não executa comandos nem altera arquivos.</p></div></div></aside>
       {activeModule === "assistant" ? <section className="chat-panel">
         <div className="chat-head"><div className="assistant-avatar"><Bot size={20}/></div><div><strong>J.A.R.V.I.S.</strong><span>{aiConfigured ? "IA conectada · programação em português" : assistantMode === "local" ? "Modo local · respostas básicas sem cobrança" : "Assistente de programação"}</span></div><button className={`icon-button ${voice ? "selected" : ""}`} title="Ativar/desativar respostas faladas" onClick={() => setVoice(v => !v)}><Volume2 size={18}/></button></div>
         <div className="memory-controls">
@@ -275,8 +315,8 @@ export default function App() {
           <span role="status">{memoryNotice}</span>
         </div>
         <div className="messages">{messages.map((item, i) => <div key={i} className={`message-row ${item.role}`}><div className="message-avatar">{item.role === "assistant" ? <Bot size={16}/> : "J"}</div><div className="bubble"><div className="bubble-label">{item.role === "assistant" ? "J.A.R.V.I.S." : "VOCÊ"}</div>{item.text}</div></div>)}{busy && <div className="typing">J.A.R.V.I.S. está pensando •••</div>}<div ref={bottom}/></div>
-        <form className="composer" onSubmit={e => { e.preventDefault(); send(); }}><button type="button" className={`mic-button ${listening ? "listening" : ""}`} title="Falar em português" onClick={toggleMic}>{listening ? <MicOff size={19}/> : <Mic size={19}/>}</button><input value={message} onChange={e => setMessage(e.target.value)} maxLength={4000} placeholder="Digite uma instrução para o J.A.R.V.I.S..." aria-label="Mensagem"/><button className="send-button" type="submit" disabled={!message.trim() || busy} aria-label="Enviar"><Send size={17}/></button></form>
-        <div className="footnote">A memória considera até 12 mensagens anteriores (12 mil caracteres) e é salva neste navegador somente com sua autorização. Não envie senhas, tokens ou chaves secretas no chat.</div>
+        <form className="composer" onSubmit={e => { e.preventDefault(); send(); }}><button type="button" className={`mic-button ${listening ? "listening" : ""}`} title="Falar em português" aria-label={listening ? "Cancelar ditado" : "Ditar mensagem"} aria-pressed={listening} onClick={toggleMic}>{listening ? <MicOff size={19}/> : <Mic size={19}/>}</button><input value={message} onChange={e => { stopDictation(); setMessage(e.target.value); }} maxLength={4000} placeholder="Digite uma instrução para o J.A.R.V.I.S..." aria-label="Mensagem"/><button className="send-button" type="submit" disabled={!message.trim() || busy} aria-label="Enviar"><Send size={17}/></button></form>
+        <div className="footnote">A memória considera até 12 mensagens anteriores (12 mil caracteres) e é salva neste navegador somente com sua autorização. O ditado preenche o rascunho; o navegador pode processar áudio externamente. Não envie senhas, tokens ou chaves secretas no chat.</div>
       </section> : activeModule === "review" ? <CodeReviewPanel api={API}/> : activeModule === "multi" ? <MultiReviewPanel api={API}/> : <section className="github-panel">
         <header className="github-head">
           <div><h2>Projetos do GitHub</h2><p>Repositórios públicos de {githubOwner || "usuário configurado"} — consulta somente para leitura.</p></div>

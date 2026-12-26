@@ -34,3 +34,5 @@ Evitar registrar chaves e histórico sensível. Verificar isolamento do acesso G
 - [ ] Testes e exemplo documentados, quando aplicável.
 - [ ] Nenhum segredo ou dado de cliente adicionado.
 - [ ] Código revisado em branch, sem merge automático.
+
+O smoke test também usa um reconhecedor de voz fictício para conferir rascunho sem envio, cancelamento e descarte de resultado atrasado após limpar ou digitar. Não captura áudio, não aciona serviço real de fala e não valida microfone físico.
