@@ -24,7 +24,7 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
-  const [voice, setVoice] = useState(true);
+  const [voice, setVoice] = useState(false);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [rememberHistory, setRememberHistory] = useState(false);
   const [memoryNotice, setMemoryNotice] = useState("");
@@ -37,6 +37,7 @@ export default function App() {
   const [githubDetails, setGithubDetails] = useState(null);
   const [githubDetailsLoading, setGithubDetailsLoading] = useState(false);
   const recognition = useRef(null);
+  const voiceEnabled = useRef(false);
   const bottom = useRef(null);
   const chatRequest = useRef(null);
   if (!chatRequest.current) chatRequest.current = createChatRequestGate();
@@ -72,6 +73,7 @@ export default function App() {
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
   useEffect(() => () => {
     chatRequest.current.cancel();
+    cancelSpeech();
     const rec = recognition.current;
     recognition.current = null;
     try { rec?.abort(); } catch { /* Already inactive. */ }
@@ -129,7 +131,7 @@ export default function App() {
     setMessage("");
     chatRequest.current.cancel();
     setBusy(false);
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    cancelSpeech();
     setMessages(INITIAL_MESSAGES);
     let removed = false;
     try { removed = clearHistory(window.localStorage); } catch { /* Storage may be blocked. */ }
@@ -188,12 +190,26 @@ export default function App() {
     }
   }
 
+  function cancelSpeech() {
+    try { window.speechSynthesis?.cancel(); } catch { /* Speech is optional. */ }
+  }
+
+  function toggleVoice() {
+    const enabled = !voiceEnabled.current;
+    // Update synchronously so even an in-flight reply sees this preference.
+    voiceEnabled.current = enabled;
+    setVoice(enabled);
+    if (!enabled) cancelSpeech();
+  }
+
   function speak(text) {
-    if (!voice || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "pt-BR";
-    window.speechSynthesis.speak(utterance);
+    if (!voiceEnabled.current || !("speechSynthesis" in window)) return;
+    try {
+      cancelSpeech();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "pt-BR";
+      window.speechSynthesis.speak(utterance);
+    } catch { /* Optional speech must not turn a text reply into an error. */ }
   }
 
   async function send(text = message) {
@@ -306,7 +322,7 @@ export default function App() {
     <section className="workspace">
       <aside className="sidebar"><div className="section-label">MÓDULOS</div><button type="button" className={`nav-item ${activeModule === "assistant" ? "active" : ""}`} onClick={() => switchModule("assistant")} aria-pressed={activeModule === "assistant"}><Bot size={17}/> Assistente</button><button type="button" className={`nav-item ${activeModule === "review" ? "active" : ""}`} onClick={() => switchModule("review")} aria-pressed={activeModule === "review"}><Code2 size={17}/> Revisão de código <small>LEITURA</small></button><button type="button" className={`nav-item ${activeModule === "multi" ? "active" : ""}`} onClick={() => switchModule("multi")} aria-pressed={activeModule === "multi"}><Code2 size={17}/> Revisão múltipla <small>DIFF</small></button><button type="button" className={`nav-item ${activeModule === "github" ? "active" : ""}`} onClick={openGithub} aria-pressed={activeModule === "github"}><GitFork size={17}/> GitHub <small>LEITURA</small></button><div className="security-note"><ShieldCheck size={18}/><div><strong>Proteção ativa</strong><p>A IA conversa e orienta, mas ainda não executa comandos nem altera arquivos.</p></div></div></aside>
       {activeModule === "assistant" ? <section className="chat-panel">
-        <div className="chat-head"><div className="assistant-avatar"><Bot size={20}/></div><div><strong>J.A.R.V.I.S.</strong><span>{aiConfigured ? "IA conectada · programação em português" : assistantMode === "local" ? "Modo local · respostas básicas sem cobrança" : "Assistente de programação"}</span></div><button className={`icon-button ${voice ? "selected" : ""}`} title="Ativar/desativar respostas faladas" onClick={() => setVoice(v => !v)}><Volume2 size={18}/></button></div>
+        <div className="chat-head"><div className="assistant-avatar"><Bot size={20}/></div><div><strong>J.A.R.V.I.S.</strong><span>{aiConfigured ? "IA conectada · programação em português" : assistantMode === "local" ? "Modo local · respostas básicas sem cobrança" : "Assistente de programação"}</span></div><button className={`icon-button ${voice ? "selected" : ""}`} type="button" title="Ativar/desativar respostas faladas" aria-label="Respostas faladas" aria-pressed={voice} onClick={toggleVoice}><Volume2 size={18}/></button></div>
         <div className="memory-controls">
           <label><input type="checkbox" checked={rememberHistory} onChange={e => changeHistoryPreference(e.target.checked)}/> Salvar conversa neste navegador</label>
           <button type="button" onClick={resetConversation}>Limpar conversa</button>
@@ -316,7 +332,7 @@ export default function App() {
         </div>
         <div className="messages">{messages.map((item, i) => <div key={i} className={`message-row ${item.role}`}><div className="message-avatar">{item.role === "assistant" ? <Bot size={16}/> : "J"}</div><div className="bubble"><div className="bubble-label">{item.role === "assistant" ? "J.A.R.V.I.S." : "VOCÊ"}</div>{item.text}</div></div>)}{busy && <div className="typing">J.A.R.V.I.S. está pensando •••</div>}<div ref={bottom}/></div>
         <form className="composer" onSubmit={e => { e.preventDefault(); send(); }}><button type="button" className={`mic-button ${listening ? "listening" : ""}`} title="Falar em português" aria-label={listening ? "Cancelar ditado" : "Ditar mensagem"} aria-pressed={listening} onClick={toggleMic}>{listening ? <MicOff size={19}/> : <Mic size={19}/>}</button><input value={message} onChange={e => { stopDictation(); setMessage(e.target.value); }} maxLength={4000} placeholder="Digite uma instrução para o J.A.R.V.I.S..." aria-label="Mensagem"/><button className="send-button" type="submit" disabled={!message.trim() || busy} aria-label="Enviar"><Send size={17}/></button></form>
-        <div className="footnote">A memória considera até 12 mensagens anteriores (12 mil caracteres) e é salva neste navegador somente com sua autorização. O ditado preenche o rascunho; o navegador pode processar áudio externamente. Não envie senhas, tokens ou chaves secretas no chat.</div>
+        <div className="footnote">A memória considera até 12 mensagens anteriores (12 mil caracteres) e é salva neste navegador somente com sua autorização. O ditado preenche o rascunho; respostas faladas começam desativadas. Os recursos de voz do navegador podem usar serviços externos. Não envie senhas, tokens ou chaves secretas no chat.</div>
       </section> : activeModule === "review" ? <CodeReviewPanel api={API}/> : activeModule === "multi" ? <MultiReviewPanel api={API}/> : <section className="github-panel">
         <header className="github-head">
           <div><h2>Projetos do GitHub</h2><p>Repositórios públicos de {githubOwner || "usuário configurado"} — consulta somente para leitura.</p></div>
