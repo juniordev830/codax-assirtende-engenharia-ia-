@@ -10,3 +10,5 @@
 | Revisão assistida | [ai_code_review.py](../backend/app/ai_code_review.py) | A preparação identifica conteúdo que exige tratamento antes de enviar contexto a um serviço externo. |
 
 Teste a sessão com uma configuração local e confirme a expiração e a revogação em [test_access.py](../backend/tests/test_access.py). Em alterações de integração, cubra o modo local e simule o serviço remoto no teste. O [guia de configuração](VSCODE_GITHUB_SETUP.md) descreve a preparação do ambiente.
+
+O ditado da interface usa o reconhecimento de voz do navegador e preenche apenas um rascunho. O envio explícito passa pela mesma porta de requisição do chat; callbacks de sessões canceladas não enviam nem alteram o rascunho. O navegador pode usar processamento remoto de áudio.

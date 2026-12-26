@@ -219,7 +219,8 @@ Na aba **Revisão múltipla** do Codax, selecione um repositório público e at�
 - A integração generativa opcional recebe esse contexto como mensagens de usuário/assistente. O **modo local sem API continua baseado em regras**: ele não gera respostas contextuais.
 - O histórico aparece durante a sessão. Marcar **Salvar conversa neste navegador** grava até 40 mensagens no armazenamento local do navegador. Essa opção vem **desativada por padrão** e não sincroniza entre dispositivos.
 - Desmarcar a memória interrompe novos salvamentos na conversa atual, mesmo se o navegador bloquear a remoção. Se apagar o histórico ou salvar a preferência falhar, a interface avisa em vez de confirmar uma exclusão não realizada; confira a preferência ao reabrir e use a limpeza de dados do site se necessário.
-- **Limpar conversa** apaga o histórico exibido e o histórico salvo neste navegador. Desativar o salvamento remove o histórico gravado, mas mantém as mensagens visíveis até limpar ou recarregar a página.
+- **Limpar conversa** apaga o histórico exibido, o rascunho e o histórico salvo neste navegador; cancela também um ditado pendente. Desativar o salvamento remove o histórico gravado, mas mantém as mensagens visíveis até limpar ou recarregar a página.
+- O microfone preenche o rascunho para revisão, sem enviar automaticamente ao Codax. Cancelar o ditado, limpar a conversa, digitar, enviar ou mudar de módulo descarta resultados atrasados. O reconhecimento de voz depende do navegador, que pode processar áudio em um serviço externo; não use o microfone para conteúdo confidencial.
 - **Cancelar resposta** interrompe a espera no navegador. Limpar a conversa também descarta qualquer resposta pendente. O servidor ou provedor externo pode já ter recebido a solicitação; o cancelamento não garante que o processamento ou uma eventual cobrança sejam interrompidos.
 - **Baixar conversa** cria um arquivo de texto com as mensagens atualmente exibidas, diretamente no navegador e sem solicitar salvamento do histórico. O arquivo pode conter informações pessoais; guarde-o com cuidado. Não há sincronização entre dispositivos.
 - O backend **não persiste conversas**; o contexto é enviado pelo próprio navegador a cada chamada. Histórico salvo pode ser lido por quem tiver acesso ao mesmo perfil do navegador.
@@ -271,6 +272,8 @@ flowchart TD
         APP["App.jsx • chat e navegação"]
         REV["CodeReviewPanel / MultiReviewPanel"]
         HIST["chatHistory.mjs • armazenamento opcional"]
+        DRAFT["Ditado do navegador • rascunho"]
+        DRAFT -->|"revisão e envio explícito"| APP
         APP -->|"seleção explícita"| REV
         APP -->|"histórico local"| HIST
     end
@@ -299,7 +302,7 @@ flowchart TD
     classDef app fill:#dbeafe,stroke:#1d4ed8,color:#172554;
     classDef local fill:#dcfce7,stroke:#166534,color:#14532d;
     classDef external fill:#fef3c7,stroke:#92400e,color:#451a03;
-    class APP,REV,HIST app;
+    class APP,REV,HIST,DRAFT app;
     class ACCESS,SESSION,RULES,GUIDE,REPO,AI,DB,MCP,HELP local;
     class GH,OPENAI external;
 ```
