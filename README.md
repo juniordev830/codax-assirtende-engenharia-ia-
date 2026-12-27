@@ -180,7 +180,7 @@ Memória de conversa, navegação no GitHub, revisão heurística e análise opc
 
 ## Revisão de código selecionado
 
-Na aba **Revisão de código**, escolha um repositório público, depois um arquivo de código e pressione **Revisar arquivo selecionado**. A leitura do arquivo só acontece após esse comando explícito.
+Na aba **Revisão de código**, escolha um repositório público, depois um arquivo de código e pressione **Revisar arquivo selecionado**. A leitura do arquivo só acontece após esse comando explícito. Durante uma revisão pendente, a seleção fica bloqueada para não exibir uma resposta atrasada sob outro arquivo nem misturar a prévia com uma autorização posterior. Ao concluir ou falhar, a seleção volta a ficar disponível; mudar o arquivo limpa a prévia anterior. Cancelar uma escolha de repositório durante a listagem descarta seu resultado pendente e não mantém o indicador de carregamento preso.
 
 - `GET /api/github/repos/{repo_name}/files`: enumera arquivos de código elegíveis na primeira árvore da branch padrão (até 200 nomes visíveis), sem arquivos ocultos ou caminhos com nomes típicos de credenciais.
 - `GET /api/github/repos/{repo_name}/source?path=...`: lê um único arquivo regular UTF-8 de até **32 KiB** após confirmar que o repositório pertence à conta configurada e é público.
@@ -257,7 +257,7 @@ npx playwright-core install chromium
 npm run test:browser
 ```
 
-O teste percorre 320, 390, 768 e 1366 pixels, confirma chat sem chave e impede conexões externas com respostas HTTP fictícias. Não comprova o funcionamento do provedor real ou do GitHub. Em Linux, pode-se usar um Chromium previamente instalado definindo `CHROMIUM_PATH`.
+O teste percorre 320, 390, 768 e 1366 pixels, confirma chat sem chave, listagem cancelada, seleção estável na revisão local e recuperação de erros HTTP; impede conexões externas com respostas HTTP fictícias. Não comprova o funcionamento do provedor real ou do GitHub. Em Linux, pode-se usar um Chromium previamente instalado definindo `CHROMIUM_PATH`.
 
 Para testar o backend sem consumir créditos de IA:
 
@@ -273,7 +273,7 @@ python -m pytest -q
 flowchart TD
     subgraph UI["Navegador (React)"]
         APP["App.jsx • chat e navegação"]
-        REV["CodeReviewPanel / MultiReviewPanel"]
+        REV["CodeReviewPanel / MultiReviewPanel<br/>seleção estável durante revisão"]
         HIST["chatHistory.mjs • armazenamento opcional"]
         DRAFT["Voz opcional • fala opt-in e ditado em rascunho"]
         DRAFT -->|"revisão e envio explícito"| APP
