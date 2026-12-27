@@ -263,9 +263,15 @@ export default function App() {
       if (!chatRequest.current.isCurrent(request)) return;
       if (!response.ok) {
         if (response.status === 503 && !aiConfigured) setAiConfigured(false);
-        throw new Error(data.detail || "Não foi possível obter resposta da IA.");
+        throw new Error(typeof data?.detail === "string" ? data.detail : "Não foi possível obter resposta da IA.");
       }
-      const mode = data.mode || "local";
+      // Reject malformed success payloads before rendering, saving or speaking.
+      // Do not infer a local/provider mode from an incomplete response.
+      if (typeof data?.reply !== "string" || !data.reply.trim()
+          || (data.mode !== "local" && data.mode !== "openai")) {
+        throw new Error("Resposta inválida da API local.");
+      }
+      const mode = data.mode;
       setAssistantMode(mode);
       setAiConfigured(mode === "openai");
       appendMessage({ role: "assistant", text: data.reply });

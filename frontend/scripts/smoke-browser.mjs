@@ -21,6 +21,7 @@ try {
     try {
       let chats = 0;
       let delayedChat = null;
+      let nextChatResult = null;
       const blocked = [];
       await context.route("**/*", async route => {
         const request = route.request();
@@ -42,6 +43,7 @@ try {
             const payload = request.postDataJSON();
             assert.equal(payload.message, "Ajude-me com Python");
             assert.ok(Array.isArray(payload.history));
+            assert.ok(!JSON.stringify(payload.history).includes("NOT_A_REPLY"));
             chats++;
             if (delayedChat) {
               const pending = delayedChat;
@@ -49,7 +51,9 @@ try {
               pending.started();
               await pending.released;
             }
-            return route.fulfill({ headers, json: { reply: responder, mode: "local", model: "rules" } });
+            const result = nextChatResult ?? { reply: responder, mode: "local", model: "rules" };
+            nextChatResult = null;
+            return route.fulfill({ headers, json: result });
           }
         }
         blocked.push(request.url());
@@ -219,9 +223,32 @@ try {
       await page.getByText("Histórico removido, mas a preferência não foi salva.", { exact: false }).waitFor();
       assert.equal(await remember.isChecked(), false);
       assert.equal(await page.evaluate(() => localStorage.getItem("codax.chat.history.v1")), null);
+      // A malformed successful response must not reach React rendering, speech
+      // or conversation context. A later valid response still works.
+      await page.getByRole("button", { name: "Limpar conversa" }).click();
+      await voice.click();
+      const spokenBefore = await page.evaluate(() => window.voiceFixture.spoken.length);
+      let malformedCount = 0;
+      for (const malformed of [
+        { reply: { fixture: "NOT_A_REPLY" }, mode: "local" },
+        { reply: "  ", mode: "local" },
+        { reply: "NOT_A_REPLY", mode: "unexpected" },
+        {},
+      ]) {
+        nextChatResult = malformed;
+        await input.fill("Ajude-me com Python");
+        await page.getByRole("button", { name: "Enviar" }).click();
+        await page.locator(".bubble").filter({ hasText: "Resposta inválida da API local." }).nth(malformedCount++).waitFor({ timeout: 3000 });
+        assert.equal(await page.getByText("NOT_A_REPLY", { exact: true }).count(), 0);
+        assert.equal(await page.evaluate(() => window.voiceFixture.spoken.length), spokenBefore);
+      }
+      await input.fill("Ajude-me com Python");
+      await page.getByRole("button", { name: "Enviar" }).click();
+      await page.locator(".bubble").filter({ hasText: responder }).waitFor();
+      assert.equal(await page.evaluate(() => window.voiceFixture.spoken.length), spokenBefore + 1);
       assert.deepEqual(errors, []);
       assert.deepEqual(blocked, [], "Unexpected connection attempted");
-      console.log(`${width}px: local chat, opt-in speech, draft-only dictation, stale callbacks and history failures; no overflow or errors`);
+      console.log(`${width}px: local chat, opt-in speech, draft-only dictation, stale callbacks, history failures and malformed replies; no overflow or errors`);
     } finally {
       await context.close();
     }

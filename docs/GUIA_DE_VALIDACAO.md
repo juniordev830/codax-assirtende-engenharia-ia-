@@ -22,7 +22,7 @@ Ao alterar funcionalidade, registrar no PR os comandos executados e os resultado
 
 Testar ausência de chave, falha de rede, entrada vazia, contexto excessivo, execução de instrução maliciosa no prompt e arquivos de código fornecidos por usuário.
 
-O smoke test do frontend (`npm run test:browser`, após `npm ci` e `npm run build`) simula falhas de `localStorage.removeItem` e de gravação da preferência, verifica avisos, interrupção de novos salvamentos, limpeza da conversa atual e ausência de restauração após opt-out persistido. Ele usa Chromium em quatro larguras e respostas HTTP fictícias; não comprova armazenamento em todos os navegadores nem integração com provedores externos.
+O smoke test do frontend (`npm run test:browser`, após `npm ci` e `npm run build`) simula falhas de `localStorage.removeItem` e de gravação da preferência, verifica avisos, interrupção de novos salvamentos, limpeza da conversa atual e ausência de restauração após opt-out persistido. Também verificar que respostas HTTP 200 malformadas (texto ausente, objeto, texto vazio ou modo desconhecido) produzem aviso e permitem uma nova tentativa, sem falar ou renderizar o conteúdo inválido. Ele usa Chromium em quatro larguras e respostas HTTP fictícias; não comprova armazenamento em todos os navegadores nem integração com provedores externos.
 
 ## Riscos e evolução
 
