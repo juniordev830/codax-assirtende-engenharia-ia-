@@ -171,6 +171,26 @@ try {
         const secondRemember = secondPage.getByRole("checkbox", { name: "Salvar conversa neste navegador" });
         await secondPage.waitForFunction(() =>
           document.querySelector('.memory-controls input[type="checkbox"]').checked);
+        // Clear from one tab must not let an open tab recreate cleared history.
+        await secondPage.getByRole("textbox", { name: "Mensagem", exact: true }).fill("Ajude-me com Python");
+        await secondPage.getByRole("button", { name: "Enviar" }).click();
+        await secondPage.locator(".bubble").filter({ hasText: responder }).waitFor();
+        await page.getByRole("button", { name: "Limpar conversa" }).click();
+        assert.equal(await remember.isChecked(), false, "Clearing must revoke local saving");
+        await secondPage.waitForFunction(() =>
+          !document.querySelector('.memory-controls input[type="checkbox"]').checked,
+          undefined, { timeout: 2500 });
+        assert.equal(await secondPage.evaluate(() => localStorage.getItem("codax.chat.history.v1")), null);
+        await secondPage.getByRole("textbox", { name: "Mensagem", exact: true }).fill("Ajude-me com Python");
+        await secondPage.getByRole("button", { name: "Enviar" }).click();
+        await secondPage.locator(".bubble").filter({ hasText: responder }).nth(1).waitFor();
+        assert.equal(await secondPage.evaluate(() => localStorage.getItem("codax.chat.history.v1")), null,
+          "Clearing must not allow a stale tab to restore conversation history");
+        // The opt-out checkbox retains its independently tested behavior.
+        await remember.check();
+        await secondPage.reload();
+        await secondPage.waitForFunction(() =>
+          document.querySelector('.memory-controls input[type="checkbox"]').checked);
         await remember.uncheck();
         await secondPage.waitForFunction(() =>
           !document.querySelector('.memory-controls input[type="checkbox"]').checked,
