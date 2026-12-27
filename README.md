@@ -215,6 +215,8 @@ Na aba **Revisão múltipla** do Codax, selecione um repositório público e at�
 
 ## Memória de conversa
 
+- Respostas HTTP bem-sucedidas ainda precisam conter texto não vazio e um modo reconhecido (`local` ou `openai`). Uma resposta malformada gera aviso, sem renderizar, falar ou incluir o conteúdo inválido no histórico/contexto; a conversa continua disponível.
+
 - Cada nova mensagem enviada pelo frontend inclui uma janela de **até 12 mensagens anteriores** e **12.000 caracteres**, validada também pelo backend. A mensagem atual tem limite de 4.000 caracteres.
 - A integração generativa opcional recebe esse contexto como mensagens de usuário/assistente. O **modo local sem API continua baseado em regras**: ele não gera respostas contextuais.
 - O histórico aparece durante a sessão. Marcar **Salvar conversa neste navegador** grava até 40 mensagens no armazenamento local do navegador. Essa opção vem **desativada por padrão** e não sincroniza entre dispositivos.
