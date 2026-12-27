@@ -23,6 +23,10 @@ try {
       let delayedChat = null;
       let nextChatResult = null;
       const blocked = [];
+      let delayedFiles = null;
+      let delayedReview = null;
+      let sourceRequests = 0;
+      let failNextReview = false;
       await context.route("**/*", async route => {
         const request = route.request();
         const url = new URL(request.url());
@@ -54,6 +58,45 @@ try {
             const result = nextChatResult ?? { reply: responder, mode: "local", model: "rules" };
             nextChatResult = null;
             return route.fulfill({ headers, json: result });
+          }
+        }
+        if (url.origin === apiOrigin && request.method() === "GET") {
+          if (url.pathname === "/api/github/repos") {
+            return route.fulfill({ headers, json: { owner: "fictional-owner", repositories: [
+              { name: "fixture-a", description: "Projeto fictício A" },
+              { name: "fixture-b", description: "Projeto fictício B" },
+            ] } });
+          }
+          if (/^\/api\/github\/repos\/fixture-[ab]\/files$/.test(url.pathname)) {
+            if (delayedFiles) {
+              const pending = delayedFiles;
+              delayedFiles = null;
+              pending.started();
+              await pending.released;
+            }
+            const files = url.pathname.includes("/fixture-a/") ? [{ path: "src/abandoned.py", size: 20 }] : [
+              { path: "src/first.py", size: 20 }, { path: "src/second.py", size: 20 },
+            ];
+            return route.fulfill({ headers, json: { files, truncated: false } });
+          }
+          if (/^\/api\/github\/repos\/fixture-[ab]\/source$/.test(url.pathname)) {
+            sourceRequests++;
+            if (delayedReview) {
+              const pending = delayedReview;
+              delayedReview = null;
+              pending.started();
+              await pending.released;
+            }
+            if (failNextReview) {
+              failNextReview = false;
+              return route.fulfill({ status: 503, headers, json: { detail: "Falha fictícia de revisão." } });
+            }
+            const path = url.searchParams.get("path");
+            return route.fulfill({ headers, json: {
+              path, content: "FICTITIOUS SOURCE: " + path,
+              sha: "a".repeat(40),
+              review: { findings: [], disclaimer: "Fixture local." }
+            } });
           }
         }
         blocked.push(request.url());
@@ -246,9 +289,58 @@ try {
       await page.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".bubble").filter({ hasText: responder }).waitFor();
       assert.equal(await page.evaluate(() => window.voiceFixture.spoken.length), spokenBefore + 1);
+      // While reviewing a file, keep the visible selection stable so an old
+      // response can never be displayed under or authorized for another path.
+      await page.getByRole("button", { name: "Revisão de código", exact: false }).click();
+      const repo = page.getByLabel("Repositório público", { exact: true });
+      const file = page.getByLabel("Arquivo de código", { exact: true });
+      await repo.locator('option[value="fixture-a"]').waitFor({ state: "attached" });
+      let filesStarted, filesRelease;
+      const filesStartedPromise = new Promise(resolve => { filesStarted = resolve; });
+      const filesReleasedPromise = new Promise(resolve => { filesRelease = resolve; });
+      delayedFiles = { started: filesStarted, released: filesReleasedPromise };
+      await repo.selectOption("fixture-a");
+      await filesStartedPromise;
+      await repo.selectOption("");
+      // Clearing a selection during a listing must not keep its loading
+      // placeholder indefinitely, even if an abandoned response arrives later.
+      await page.waitForFunction(() => document.querySelector("#codax-review-file option").textContent === "Selecione um arquivo", undefined, {timeout: 2500});
+      filesRelease();
+      await repo.selectOption("fixture-b");
+      await file.locator('option[value="src/second.py"]').waitFor({ state: "attached" });
+      assert.equal(await file.locator('option[value="src/abandoned.py"]').count(), 0,
+        "An abandoned listing must not populate another repository");
+      await file.selectOption("src/first.py");
+      let sourceStarted, sourceRelease;
+      const sourceStartedPromise = new Promise(resolve => { sourceStarted = resolve; });
+      const sourceReleasedPromise = new Promise(resolve => { sourceRelease = resolve; });
+      delayedReview = { started: sourceStarted, released: sourceReleasedPromise };
+      await page.getByRole("button", { name: "Revisar arquivo selecionado" }).click();
+      await sourceStartedPromise;
+      assert.equal(await repo.isDisabled(), true, "Repository must not change during a pending local review");
+      assert.equal(await file.isDisabled(), true, "Source path must not change during a pending local review");
+      sourceRelease();
+      await page.locator(".code-review-source").filter({ hasText: "FICTITIOUS SOURCE: src/first.py" }).waitFor();
+      assert.equal(await repo.isEnabled(), true);
+      assert.equal(await file.isEnabled(), true);
+      await file.selectOption("src/second.py");
+      assert.equal(await page.locator(".code-review-source").count(), 0);
+      assert.equal(await page.getByRole("button", { name: "Solicitar análise com IA" }).count(), 0);
+      assert.equal(sourceRequests, 1, "No source is opened automatically after selection changes");
+      failNextReview = true;
+      await page.getByRole("button", { name: "Revisar arquivo selecionado" }).click();
+      await page.getByRole("alert").filter({ hasText: "Falha fictícia de revisão." }).waitFor();
+      assert.equal(await repo.isEnabled(), true);
+      assert.equal(await file.isEnabled(), true);
+      assert.equal(await page.locator(".code-review-source").count(), 0);
+      assert.equal(await page.getByRole("button", { name: "Solicitar análise com IA" }).count(), 0);
+      await page.getByRole("button", { name: "Revisar arquivo selecionado" }).click();
+      await page.locator(".code-review-source").filter({ hasText: "FICTITIOUS SOURCE: src/second.py" }).waitFor();
+      assert.equal(sourceRequests, 3);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.deepEqual(errors, []);
       assert.deepEqual(blocked, [], "Unexpected connection attempted");
-      console.log(`${width}px: local chat, opt-in speech, draft-only dictation, stale callbacks, history failures and malformed replies; no overflow or errors`);
+      console.log(`${width}px: local chat, opt-in speech, draft-only dictation, stale callbacks, history failures, malformed replies and stable review selection; no overflow or errors`);
     } finally {
       await context.close();
     }

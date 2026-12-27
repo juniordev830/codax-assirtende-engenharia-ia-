@@ -24,6 +24,8 @@ Testar ausência de chave, falha de rede, entrada vazia, contexto excessivo, exe
 
 O smoke test do frontend (`npm run test:browser`, após `npm ci` e `npm run build`) simula falhas de `localStorage.removeItem` e de gravação da preferência, verifica avisos, interrupção de novos salvamentos, limpeza da conversa atual e ausência de restauração após opt-out persistido. Também verificar que respostas HTTP 200 malformadas (texto ausente, objeto, texto vazio ou modo desconhecido) produzem aviso e permitem uma nova tentativa, sem falar ou renderizar o conteúdo inválido. Ele usa Chromium em quatro larguras e respostas HTTP fictícias; não comprova armazenamento em todos os navegadores nem integração com provedores externos.
 
+Na revisão de código, o mesmo smoke test atrasa artificialmente uma listagem, limpa o repositório escolhido e confirma que a interface libera o carregamento sem reaproveitar o resultado abandonado. Atrasa também a leitura de um arquivo público fictício, verificando que as seleções ficam bloqueadas até a conclusão, a troca do arquivo limpa a prévia e o consentimento, e uma falha HTTP libera os controles para nova tentativa. Não envia código a um provedor externo.
+
 ## Riscos e evolução
 
 Evitar registrar chaves e histórico sensível. Verificar isolamento do acesso GitHub e nunca confundir revisão estática com execução de código confiável.

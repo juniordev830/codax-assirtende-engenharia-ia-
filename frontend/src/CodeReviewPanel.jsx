@@ -41,7 +41,10 @@ export default function CodeReviewPanel({ api }) {
     setAiConsent(false);
     setAiAnalysis(null);
     setListNote("");
-    if (!repo) return () => { cancelled = true; };
+    if (!repo) {
+      setLoadingFiles(false);
+      return () => { cancelled = true; };
+    }
     setLoadingFiles(true);
     setError("");
     listSourceFiles(api, repo)
@@ -62,7 +65,7 @@ export default function CodeReviewPanel({ api }) {
   }, [api, repo]);
 
   async function inspect() {
-    if (!repo || !path || loadingReview) return;
+    if (!repo || !path || loadingReview || loadingFiles || aiLoading) return;
     setReview(null);
     setAiConsent(false);
     setAiAnalysis(null);
@@ -94,6 +97,10 @@ export default function CodeReviewPanel({ api }) {
     }
   }
 
+  // Bind the preview and any later consent to one visible selection. A
+  // pending read must finish before choosing a different repository/path.
+  const reviewing = loadingReview || aiLoading;
+
   const aiAvailableForFile = Boolean(review &&
     /^[a-fA-F0-9]{40}$/.test(review.sha || "") && review.content.length <= 12000);
 
@@ -106,17 +113,17 @@ export default function CodeReviewPanel({ api }) {
     </header>
     <div className="code-review-controls">
       <label htmlFor="codax-review-repo">Repositório público</label>
-      <select id="codax-review-repo" value={repo} disabled={loadingRepos || aiLoading} onChange={e => { setRepo(e.target.value); setAiConsent(false); setAiAnalysis(null); setError(""); }}>
+      <select id="codax-review-repo" value={repo} disabled={loadingRepos || reviewing} onChange={e => { setRepo(e.target.value); setAiConsent(false); setAiAnalysis(null); setError(""); }}>
         <option value="">{loadingRepos ? "Carregando..." : "Selecione um repositório"}</option>
         {repositories.map(item => <option value={item.name} key={item.name}>{item.name}</option>)}
       </select>
       <label htmlFor="codax-review-file">Arquivo de código</label>
-      <select id="codax-review-file" value={path} disabled={!repo || loadingFiles || aiLoading} onChange={e => { setPath(e.target.value); setReview(null); setAiConsent(false); setAiAnalysis(null); setError(""); }}>
+      <select id="codax-review-file" value={path} disabled={!repo || loadingFiles || reviewing} onChange={e => { setPath(e.target.value); setReview(null); setAiConsent(false); setAiAnalysis(null); setError(""); }}>
         <option value="">{loadingFiles ? "Listando..." : "Selecione um arquivo"}</option>
         {files.map(item => <option key={item.path} value={item.path}>{item.path}</option>)}
       </select>
       <p className="github-note">{listNote || "A leitura de conteúdo ocorre somente ao clicar em Revisar arquivo."}</p>
-      <button type="button" className="code-review-run" disabled={!repo || !path || loadingReview || loadingFiles} onClick={inspect}>
+      <button type="button" className="code-review-run" disabled={!repo || !path || reviewing || loadingFiles} onClick={inspect}>
         <SearchCheck size={17} aria-hidden="true"/> {loadingReview ? "Revisando..." : "Revisar arquivo selecionado"}
       </button>
     </div>
