@@ -111,21 +111,26 @@ export default function App() {
     setActiveModule(module);
   }
 
+  function revokeHistory() {
+    // Stop future saves even if the browser refuses to change its storage.
+    setRememberHistory(false);
+    let removed = false;
+    let preferenceSaved = false;
+    try {
+      const storage = window.localStorage;
+      // Revoke consent before clearing so other tabs can observe it first.
+      try {
+        storage.setItem(HISTORY_PREFERENCE_KEY, "false");
+        preferenceSaved = true;
+      } catch { /* Still attempt to clear existing messages. */ }
+      removed = clearHistory(storage);
+    } catch { /* Report each incomplete operation below. */ }
+    return { removed, preferenceSaved };
+  }
+
   function changeHistoryPreference(enabled) {
     if (!enabled) {
-      // Stop future saves even if the browser refuses to change its storage.
-      setRememberHistory(false);
-      let removed = false;
-      let preferenceSaved = false;
-      try {
-        const storage = window.localStorage;
-        // Revoke consent before clearing so other tabs can observe it first.
-        try {
-          storage.setItem(HISTORY_PREFERENCE_KEY, "false");
-          preferenceSaved = true;
-        } catch { /* Still attempt to clear existing messages. */ }
-        removed = clearHistory(storage);
-      } catch { /* Report each incomplete operation below. */ }
+      const { removed, preferenceSaved } = revokeHistory();
       setMemoryNotice(!removed
         ? "O histórico pode permanecer no navegador. Limpe os dados do site."
           + (!preferenceSaved ? " A preferência também não foi salva." : "")
@@ -156,11 +161,15 @@ export default function App() {
     setBusy(false);
     cancelSpeech();
     setMessages(INITIAL_MESSAGES);
-    let removed = false;
-    try { removed = clearHistory(window.localStorage); } catch { /* Storage may be blocked. */ }
-    setMemoryNotice(removed
-      ? "Conversa limpa. O histórico anterior não será enviado à IA."
-      : "Conversa atual limpa. O histórico pode permanecer no navegador. Limpe os dados do site.");
+    // A clear removes persisted history and revokes saving across this origin,
+    // otherwise a stale open tab could restore the previous conversation.
+    const { removed, preferenceSaved } = revokeHistory();
+    setMemoryNotice(!removed
+      ? "Conversa atual limpa. O histórico pode permanecer no navegador. Limpe os dados do site."
+        + (!preferenceSaved ? " A preferência também não foi salva." : "")
+      : !preferenceSaved
+        ? "Conversa atual limpa e histórico removido, mas a preferência não foi salva. Confira ao reabrir."
+        : "Conversa limpa; salvamento desativado neste navegador. Outras abas mantêm as mensagens visíveis.");
   }
 
   function exportConversation() {
