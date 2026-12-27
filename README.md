@@ -218,7 +218,7 @@ Na aba **Revisão múltipla** do Codax, selecione um repositório público e at�
 - Cada nova mensagem enviada pelo frontend inclui uma janela de **até 12 mensagens anteriores** e **12.000 caracteres**, validada também pelo backend. A mensagem atual tem limite de 4.000 caracteres.
 - A integração generativa opcional recebe esse contexto como mensagens de usuário/assistente. O **modo local sem API continua baseado em regras**: ele não gera respostas contextuais.
 - O histórico aparece durante a sessão. Marcar **Salvar conversa neste navegador** grava até 40 mensagens no armazenamento local do navegador. Essa opção vem **desativada por padrão** e não sincroniza entre dispositivos.
-- Desmarcar a memória interrompe novos salvamentos na conversa atual, mesmo se o navegador bloquear a remoção. Se apagar o histórico ou salvar a preferência falhar, a interface avisa em vez de confirmar uma exclusão não realizada; confira a preferência ao reabrir e use a limpeza de dados do site se necessário.
+- Desmarcar a memória interrompe novos salvamentos na conversa atual, mesmo se o navegador bloquear a remoção. Quando a preferência é gravada com sucesso, outras abas já abertas da mesma origem também interrompem seus salvamentos (sem ocultar as conversas que já exibem). Se apagar o histórico ou salvar a preferência falhar, a interface avisa em vez de confirmar uma exclusão não realizada; confira a preferência ao reabrir e use a limpeza de dados do site se necessário.
 - **Limpar conversa** apaga o histórico exibido, o rascunho e o histórico salvo neste navegador; cancela também um ditado pendente. Desativar o salvamento remove o histórico gravado, mas mantém as mensagens visíveis até limpar ou recarregar a página.
 - Respostas faladas começam desativadas em cada abertura; ative-as explicitamente no botão de voz. Desativar interrompe a fala e impede que uma resposta ainda pendente seja lida enquanto a opção estiver desligada. A síntese depende do navegador e pode usar serviços externos; não ative para conteúdo confidencial.
 - O microfone preenche o rascunho para revisão, sem enviar automaticamente ao Codax. Cancelar o ditado, limpar a conversa, digitar, enviar ou mudar de módulo descarta resultados atrasados. O reconhecimento de voz depende do navegador, que pode processar áudio em um serviço externo; não use o microfone para conteúdo confidencial.
@@ -276,7 +276,7 @@ flowchart TD
         DRAFT["Voz opcional • fala opt-in e ditado em rascunho"]
         DRAFT -->|"revisão e envio explícito"| APP
         APP -->|"seleção explícita"| REV
-        APP -->|"histórico local"| HIST
+        APP -->|"histórico local com consentimento por origem"| HIST
     end
     subgraph API["Backend (FastAPI, app/main.py)"]
         ACCESS["Controle de acesso e limites"]
