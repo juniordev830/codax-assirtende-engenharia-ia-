@@ -162,6 +162,29 @@ try {
       assert.equal(await voice.getAttribute("aria-pressed"), "false");
       assert.equal(await remember.isChecked(), false);
       assert.equal(await page.locator(".bubble").filter({ hasText: responder }).count(), 0);
+      // Disabling history in one tab must stop writes from other open tabs.
+      await remember.check();
+      await page.getByText("Histórico salvo somente neste navegador.").waitFor();
+      const secondPage = await context.newPage();
+      try {
+        await secondPage.goto(origin, { waitUntil: "domcontentloaded" });
+        const secondRemember = secondPage.getByRole("checkbox", { name: "Salvar conversa neste navegador" });
+        await secondPage.waitForFunction(() =>
+          document.querySelector('.memory-controls input[type="checkbox"]').checked);
+        await remember.uncheck();
+        await secondPage.waitForFunction(() =>
+          !document.querySelector('.memory-controls input[type="checkbox"]').checked,
+          undefined, { timeout: 2500 });
+        assert.equal(await secondRemember.isChecked(), false);
+        assert.equal(await secondPage.evaluate(() => localStorage.getItem("codax.chat.history.v1")), null);
+        await secondPage.getByRole("textbox", { name: "Mensagem", exact: true }).fill("Ajude-me com Python");
+        await secondPage.getByRole("button", { name: "Enviar" }).click();
+        await secondPage.locator(".bubble").filter({ hasText: responder }).waitFor();
+        assert.equal(await secondPage.evaluate(() => localStorage.getItem("codax.chat.history.v1")), null,
+          "Another tab must not recreate deleted history after opt-out");
+      } finally {
+        await secondPage.close();
+      }
       // Preference writes may also fail. The visible opt-out must still stop saving.
       await remember.check();
       await page.getByText("Histórico salvo somente neste navegador.").waitFor();

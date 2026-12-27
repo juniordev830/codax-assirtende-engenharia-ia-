@@ -55,9 +55,29 @@ export default function App() {
     }
   }, []);
   useEffect(() => {
+    function onStorageChange(event) {
+      if (event.storageArea !== window.localStorage) return;
+      if ((event.key === HISTORY_PREFERENCE_KEY && event.newValue !== "true")
+          || event.key === null) {
+        setRememberHistory(false);
+        setMemoryNotice("Salvamento desativado em outra aba; conversa atual continua aberta.");
+      }
+    }
+    window.addEventListener("storage", onStorageChange);
+    return () => window.removeEventListener("storage", onStorageChange);
+  }, []);
+  useEffect(() => {
     if (!rememberHistory) return;
     try {
-      if (!saveHistory(window.localStorage, messages)) {
+      const storage = window.localStorage;
+      // Storage events are asynchronous. Check the persisted opt-in before
+      // each write rather than allowing a stale tab to recreate history.
+      if (storage.getItem(HISTORY_PREFERENCE_KEY) !== "true") {
+        setRememberHistory(false);
+        setMemoryNotice("Salvamento desativado; conversa atual continua aberta.");
+        return;
+      }
+      if (!saveHistory(storage, messages)) {
         setMemoryNotice("Não foi possível salvar o histórico neste navegador.");
       }
     } catch {
@@ -99,9 +119,12 @@ export default function App() {
       let preferenceSaved = false;
       try {
         const storage = window.localStorage;
+        // Revoke consent before clearing so other tabs can observe it first.
+        try {
+          storage.setItem(HISTORY_PREFERENCE_KEY, "false");
+          preferenceSaved = true;
+        } catch { /* Still attempt to clear existing messages. */ }
         removed = clearHistory(storage);
-        storage.setItem(HISTORY_PREFERENCE_KEY, "false");
-        preferenceSaved = true;
       } catch { /* Report each incomplete operation below. */ }
       setMemoryNotice(!removed
         ? "O histórico pode permanecer no navegador. Limpe os dados do site."
