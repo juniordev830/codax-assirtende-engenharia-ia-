@@ -1,5 +1,5 @@
 fastapi>=0.162.5,<1.0; python_version < "3.11"
-fastapi>=0.165.1,<1.0; python_version >= "3.11"
+fastapi>=0.168.5,<1.0; python_version >= "3.11"
 uvicorn[standard]>=0.54.0,<1.0; python_version < "3.11"
 uvicorn[standard]>=0.58.0,<1.0; python_version >= "3.11"
 pydantic>=2.14.4,<3.0
